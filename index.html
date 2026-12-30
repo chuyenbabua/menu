@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c1712">
+<title>Menu Marina 2027 – Chuyện Ba Bữa</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1c1712;color:#fff;font:15px system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
+#wrap{width:100%}
+.page{background:#fff;overflow:hidden}
+.page img{width:100%;height:100%;object-fit:contain;display:block}
+nav{display:flex;gap:8px;justify-content:center;align-items:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+button{background:#ffffff1f;color:#fff;border:0;border-radius:22px;min-width:44px;height:44px;padding:0 16px;font:inherit}
+#num{min-width:64px;text-align:center}
+#zoom{position:fixed;inset:0;background:#000;overflow:auto;display:none;-webkit-overflow-scrolling:touch}
+#zoom img{width:250%;display:block}
+#close{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;background:#000c}
+</style>
+</head>
+<body>
+<div id="stage"><div id="wrap"><div id="book"></div></div></div>
+<nav>
+  <button id="prev" aria-label="Trang trước">‹</button>
+  <span id="num" aria-live="polite"></span>
+  <button id="next" aria-label="Trang sau">›</button>
+  <button id="big">🔍 Phóng to</button>
+</nav>
+<div id="zoom" role="dialog" aria-label="Trang phóng to"><img alt=""><button id="close">✕ Đóng</button></div>
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+<script>
+const TOTAL = 34, RATIO = 793.7 / 1122.52;
+const $ = id => document.getElementById(id);
+const book = $('book');
+for (let i = 1; i <= TOTAL; i++) {
+  const d = document.createElement('div');
+  d.className = 'page';
+  if (i === 1 || i === TOTAL) d.dataset.density = 'hard';
+  d.innerHTML = `<img alt="Menu trang ${i}" data-src="pages/${i}.jpg">`;
+  book.append(d);
+}
+const imgs = [...book.querySelectorAll('img')];
+// only fetch pages near the current one, so phones open fast
+const load = n => imgs.slice(Math.max(0, n - 3), n + 5).forEach(m => m.src ||= m.dataset.src);
+load(0);
+
+// fit the book inside the stage: two pages when wide, one when narrow
+function fit() {
+  const s = $('stage'), w = s.clientWidth - 16, h = s.clientHeight - 16;
+  const two = w / h > RATIO * 1.5;
+  $('wrap').style.maxWidth = Math.floor(Math.min(w, h * RATIO * (two ? 2 : 1))) + 'px';
+}
+fit();
+
+const flip = new St.PageFlip(book, {
+  width: 500, height: Math.round(500 / RATIO), size: 'stretch',
+  minWidth: 250, maxWidth: 1200, minHeight: 353, maxHeight: 1700,
+  usePortrait: true, showCover: true, mobileScrollSupport: false,
+  maxShadowOpacity: .4,
+  flippingTime: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700
+});
+flip.loadFromHTML(book.querySelectorAll('.page'));
+const show = () => {
+  const n = flip.getCurrentPageIndex();
+  load(n);
+  $('num').textContent = `${n + 1} / ${TOTAL}`;
+};
+flip.on('flip', show);
+flip.on('changeOrientation', show);
+show();
+addEventListener('resize', () => { fit(); flip.update(); });
+
+$('prev').onclick = () => flip.flipPrev();
+$('next').onclick = () => flip.flipNext();
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') flip.flipPrev();
+  if (e.key === 'ArrowRight') flip.flipNext();
+  if (e.key === 'Escape') $('zoom').style.display = 'none';
+});
+$('big').onclick = () => {
+  const n = flip.getCurrentPageIndex();
+  $('zoom').querySelector('img').src = `pages/${n + 1}.jpg`;
+  $('zoom').style.display = 'block';
+  $('zoom').scrollTo(0, 0);
+};
+$('close').onclick = () => $('zoom').style.display = 'none';
+</script>
+</body>
+</html>
