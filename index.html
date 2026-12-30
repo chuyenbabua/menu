@@ -26,6 +26,7 @@ button{background:#ffffff1f;color:#fff;border:0;border-radius:22px;min-width:44p
   <button id="prev" aria-label="Trang trước">‹</button>
   <span id="num" aria-live="polite"></span>
   <button id="next" aria-label="Trang sau">›</button>
+  <button id="snd" aria-label="Tiếng lật trang" aria-pressed="true">🔊</button>
   <button id="big">🔍 Phóng to</button>
 </nav>
 <div id="zoom" role="dialog" aria-label="Trang phóng to"><img alt=""><button id="close">✕ Đóng</button></div>
@@ -61,6 +62,28 @@ const flip = new St.PageFlip(book, {
   maxShadowOpacity: .4,
   flippingTime: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700
 });
+// page-turn sound synthesized here, so there is no audio file to load
+let ac, muted = false;
+const unlock = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); };
+['touchstart', 'touchend', 'mousedown', 'keydown'].forEach(t => addEventListener(t, unlock, { capture: true, passive: true }));
+function rustle() {
+  if (muted || !ac) return;
+  const len = Math.floor(ac.sampleRate * .45), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len) ** 2 * (.6 + .4 * Math.random());
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf; f.type = 'bandpass'; f.Q.value = .7;
+  f.frequency.setValueAtTime(1200, ac.currentTime);
+  f.frequency.exponentialRampToValueAtTime(4500, ac.currentTime + .45);
+  g.gain.value = .5;
+  src.connect(f).connect(g).connect(ac.destination);
+  src.start();
+}
+flip.on('changeState', e => e.data === 'flipping' && rustle());
+$('snd').onclick = () => {
+  muted = !muted;
+  $('snd').textContent = muted ? '🔇' : '🔊';
+  $('snd').setAttribute('aria-pressed', !muted);
+};
 flip.loadFromHTML(book.querySelectorAll('.page'));
 const show = () => {
   const n = flip.getCurrentPageIndex();
