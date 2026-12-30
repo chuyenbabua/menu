@@ -6,30 +6,31 @@
 <meta name="theme-color" content="#1c1712">
 <title>Menu Marina 2027 – Chuyện Ba Bữa</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#1c1712;color:#fff;font:15px system-ui,sans-serif}
-body{display:flex;flex-direction:column;height:100dvh}
-#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
-#wrap{width:100%}
+html,body{margin:0;height:100%;overflow:hidden;background:#8f0d0d;color:#f0cd7a;font:16px system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;background:#8f0d0d url(bg.jpg) center/cover}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden;position:relative;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#wrap{width:100%;transform-origin:0 0}
 .page{background:#fff;overflow:hidden}
-.page img{width:100%;height:100%;object-fit:contain;display:block}
-nav{display:flex;gap:8px;justify-content:center;align-items:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-button{background:#ffffff1f;color:#fff;border:0;border-radius:22px;min-width:44px;height:44px;padding:0 16px;font:inherit}
+.page img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+nav{display:flex;gap:12px;justify-content:center;align-items:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#2a0303b3}
+button{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid #f0cd7a66;background:#3a0505cc;color:inherit}
+button[hidden]{display:none}
+button:disabled{opacity:.35}
+button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+button[aria-pressed=false] svg{opacity:.4}
 #num{min-width:64px;text-align:center}
-#zoom{position:fixed;inset:0;background:#000;overflow:auto;display:none;-webkit-overflow-scrolling:touch}
-#zoom img{width:250%;display:block}
-#close{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;background:#000c}
 </style>
 </head>
 <body>
 <div id="stage"><div id="wrap"><div id="book"></div></div></div>
 <nav>
-  <button id="prev" aria-label="Trang trước">‹</button>
+  <button id="snd" aria-label="Tiếng lật trang" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+  <button id="prev" aria-label="Trang trước"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <span id="num" aria-live="polite"></span>
-  <button id="next" aria-label="Trang sau">›</button>
-  <button id="snd" aria-label="Tiếng lật trang" aria-pressed="true">🔊</button>
-  <button id="big">🔍 Phóng to</button>
+  <button id="next" aria-label="Trang sau"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="big" aria-label="Phóng to"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8 11h6M11 8v6"/></svg></button>
+  <button id="full" aria-label="Toàn màn hình"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </nav>
-<div id="zoom" role="dialog" aria-label="Trang phóng to"><img alt=""><button id="close">✕ Đóng</button></div>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <script>
 const TOTAL = 34, RATIO = 793.7 / 1122.52;
@@ -59,29 +60,30 @@ const flip = new St.PageFlip(book, {
   width: 500, height: Math.round(500 / RATIO), size: 'stretch',
   minWidth: 250, maxWidth: 1200, minHeight: 353, maxHeight: 1700,
   usePortrait: true, showCover: true, mobileScrollSupport: false,
-  maxShadowOpacity: .4,
+  maxShadowOpacity: .4, useMouseEvents: false,
   flippingTime: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700
 });
-// page-turn sound synthesized here, so there is no audio file to load
-let ac, muted = false;
-const unlock = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); };
-['touchstart', 'touchend', 'mousedown', 'keydown'].forEach(t => addEventListener(t, unlock, { capture: true, passive: true }));
+// iOS only allows sound after a touch, so the audio context is unlocked on the first one
+let ac, clip, muted = false;
+const data = fetch('flip.mp3').then(r => r.arrayBuffer());
+const unlock = () => {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    data.then(b => ac.decodeAudioData(b, a => clip = a));
+  }
+  if (ac.state !== 'running') ac.resume();
+};
+['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach(t => addEventListener(t, unlock, { capture: true, passive: true }));
 function rustle() {
-  if (muted || !ac) return;
-  const len = Math.floor(ac.sampleRate * .45), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len) ** 2 * (.6 + .4 * Math.random());
-  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-  src.buffer = buf; f.type = 'bandpass'; f.Q.value = .7;
-  f.frequency.setValueAtTime(1200, ac.currentTime);
-  f.frequency.exponentialRampToValueAtTime(4500, ac.currentTime + .45);
-  g.gain.value = .5;
-  src.connect(f).connect(g).connect(ac.destination);
-  src.start();
+  if (muted || !clip) return;
+  const src = ac.createBufferSource();
+  src.buffer = clip;
+  src.connect(ac.destination);
+  src.start(0, .73, 1.05); // skips the silence at both ends of flip.mp3
 }
 flip.on('changeState', e => e.data === 'flipping' && rustle());
 $('snd').onclick = () => {
   muted = !muted;
-  $('snd').textContent = muted ? '🔇' : '🔊';
   $('snd').setAttribute('aria-pressed', !muted);
 };
 flip.loadFromHTML(book.querySelectorAll('.page'));
@@ -89,26 +91,96 @@ const show = () => {
   const n = flip.getCurrentPageIndex();
   load(n);
   $('num').textContent = `${n + 1} / ${TOTAL}`;
+  $('prev').disabled = n === 0;
+  $('next').disabled = n >= TOTAL - (flip.getOrientation() === 'portrait' ? 1 : 2);
 };
 flip.on('flip', show);
 flip.on('changeOrientation', show);
 show();
-addEventListener('resize', () => { fit(); flip.update(); });
 
-$('prev').onclick = () => flip.flipPrev();
-$('next').onclick = () => flip.flipNext();
+// zoom and swipe are handled here (not by the flip library) so two fingers never turn a page
+const stage = $('stage'), wrap = $('wrap');
+let z = 1, tx = 0, ty = 0;
+function place() {
+  z = Math.min(4, Math.max(1, z));
+  if (z < 1.02) { z = 1; tx = ty = 0; }
+  else {
+    const fix = (t, offset, size, room) => size * z <= room ? size * (1 - z) / 2
+      : Math.min(-offset, Math.max(room - offset - size * z, t));
+    tx = fix(tx, wrap.offsetLeft, wrap.offsetWidth, stage.clientWidth);
+    ty = fix(ty, wrap.offsetTop, wrap.offsetHeight, stage.clientHeight);
+  }
+  wrap.style.transform = z === 1 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
+}
+// screen point -> position inside the stage, relative to the unzoomed book
+const local = (x, y) => {
+  const r = stage.getBoundingClientRect();
+  return [x - r.left - wrap.offsetLeft, y - r.top - wrap.offsetTop];
+};
+function zoomAt(x, y, next) {
+  const [px, py] = local(x, y), k = Math.min(4, Math.max(1, next)) / z;
+  tx = px - (px - tx) * k; ty = py - (py - ty) * k; z *= k;
+  place();
+}
+const fingers = new Map();
+let start = null, pinched = false, lastTap = 0, tapTimer;
+const pair = () => {
+  const [a, b] = [...fingers.values()];
+  return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+};
+stage.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  stage.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 1) { start = { x: e.clientX, y: e.clientY }; pinched = false; }
+  else pinched = true;
+});
+stage.addEventListener('pointermove', e => {
+  const p = fingers.get(e.pointerId);
+  if (!p) return;
+  const before = fingers.size === 2 && pair(), dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (before) {
+    const now = pair();
+    tx += now.x - before.x; ty += now.y - before.y;
+    zoomAt(now.x, now.y, z * now.d / (before.d || 1));
+  } else if (fingers.size === 1 && z > 1) { tx += dx; ty += dy; place(); }
+});
+const lift = e => {
+  if (!fingers.delete(e.pointerId) || fingers.size) return;
+  if (pinched || e.type === 'pointercancel') return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y;
+  if (Math.hypot(dx, dy) < 10) {
+    if (Date.now() - lastTap < 300) { // double tap: zoom in / back out
+      clearTimeout(tapTimer); lastTap = 0;
+      zoomAt(e.clientX, e.clientY, z > 1 ? 1 : 2.5);
+    } else {
+      lastTap = Date.now();
+      const r = stage.getBoundingClientRect(), side = (e.clientX - r.left) / r.width;
+      if (z === 1) tapTimer = setTimeout(() => side > .7 ? flip.flipNext() : side < .3 && flip.flipPrev(), 300);
+    }
+  } else if (z === 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? flip.flipNext() : flip.flipPrev();
+};
+stage.addEventListener('pointerup', lift);
+stage.addEventListener('pointercancel', lift);
+stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, z * Math.exp(-e.deltaY / 300)); }, { passive: false });
+
+const reset = () => { z = 1; place(); };
+addEventListener('resize', () => { reset(); fit(); flip.update(); });
+$('prev').onclick = () => { reset(); flip.flipPrev(); };
+$('next').onclick = () => { reset(); flip.flipNext(); };
 addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft') flip.flipPrev();
-  if (e.key === 'ArrowRight') flip.flipNext();
-  if (e.key === 'Escape') $('zoom').style.display = 'none';
+  if (e.key === 'ArrowLeft') $('prev').click();
+  if (e.key === 'ArrowRight') $('next').click();
+  if (e.key === 'Escape') reset();
 });
 $('big').onclick = () => {
-  const n = flip.getCurrentPageIndex();
-  $('zoom').querySelector('img').src = `pages/${n + 1}.jpg`;
-  $('zoom').style.display = 'block';
-  $('zoom').scrollTo(0, 0);
+  const r = stage.getBoundingClientRect();
+  zoomAt(r.left + r.width / 2, r.top + r.height / 2, z > 1 ? 1 : 2.5);
 };
-$('close').onclick = () => $('zoom').style.display = 'none';
+// iPhone Safari has no page full screen, so the button only shows where it works
+$('full').hidden = !document.fullscreenEnabled;
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 </script>
 </body>
 </html>
